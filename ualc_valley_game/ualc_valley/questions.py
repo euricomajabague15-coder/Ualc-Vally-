@@ -1,0 +1,33 @@
+"""The lesson questions: (subject, question, right answer, [three wrong answers])."""
+
+
+QUESTIONS = [
+    ("Math", "What is 7 x 8?", "56", ["54", "63", "48"]),
+    ("Math", "What is 144 divided by 12?", "12", ["14", "11", "10"]),
+    ("Math", "What is 15% of 200?", "30", ["15", "25", "20"]),
+    ("Math", "Solve: 3x + 5 = 20. What is x?", "5", ["4", "6", "15"]),
+    ("Math", "What is the square root of 81?", "9", ["8", "7", "11"]),
+    ("Math", "The angles inside a triangle add up to...", "180 degrees", ["90 degrees", "360 degrees", "270 degrees"]),
+    ("Math", "What is 2 to the power of 5?", "32", ["10", "16", "25"]),
+    ("Science", "Which planet is known as the Red Planet?", "Mars", ["Venus", "Jupiter", "Mercury"]),
+    ("Science", "Which gas do plants take in for photosynthesis?", "Carbon dioxide", ["Oxygen", "Nitrogen", "Hydrogen"]),
+    ("Science", "What is H2O commonly called?", "Water", ["Salt", "Hydrogen", "Oxygen"]),
+    ("Science", "Which part of the cell contains the DNA?", "Nucleus", ["Membrane", "Cytoplasm", "Vacuole"]),
+    ("Science", "How many bones are in an adult human body?", "206", ["156", "300", "106"]),
+    ("Science", "What force pulls objects toward the Earth?", "Gravity", ["Magnetism", "Friction", "Inertia"]),
+    ("Science", "What is the largest organ of the human body?", "Skin", ["Liver", "Heart", "Brain"]),
+    ("English", "Which of these words is a noun?", "School", ["Run", "Quickly", "Happy"]),
+    ("English", "Choose the correct word: They ___ going to school.", "are", ["is", "am", "be"]),
+    ("English", "What is the opposite of 'ancient'?", "Modern", ["Old", "Dusty", "Tiny"]),
+    ("English", "Which sentence is correct?", "She doesn't like apples.", ["She don't like apples.", "She not like apples.", "She no likes apples."]),
+    ("English", "A word that describes a verb is called a(n)...", "Adverb", ["Adjective", "Noun", "Pronoun"]),
+    ("English", "What is the plural of 'child'?", "Children", ["Childs", "Childes", "Childrens"]),
+    ("Social Studies", "What is the capital of the Philippines?", "Manila", ["Cebu City", "Davao City", "Baguio"]),
+    ("Social Studies", "Who is the national hero of the Philippines?", "Jose Rizal", ["Andres Bonifacio", "Emilio Aguinaldo", "Apolinario Mabini"]),
+    ("Social Studies", "In what year did the Philippines declare independence from Spain?", "1898", ["1946", "1521", "1872"]),
+    ("Social Studies", "How many main island groups does the Philippines have?", "3", ["2", "4", "5"]),
+    ("Social Studies", "The Chocolate Hills are found in which province?", "Bohol", ["Cebu", "Leyte", "Palawan"]),
+    ("Social Studies", "What is the largest ocean on Earth?", "Pacific Ocean", ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean"]),
+    ("Social Studies", "How many continents are there?", "7", ["5", "6", "8"]),
+    ("Social Studies", "Which country is home to the Great Wall?", "China", ["Japan", "India", "Mongolia"]),
+]

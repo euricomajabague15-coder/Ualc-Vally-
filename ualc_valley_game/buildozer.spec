@@ -1,0 +1,21 @@
+[app]
+title = UALC Valley
+package.name = ualcvalley
+package.domain = org.ualc
+source.dir = .
+source.include_exts = py,png,json,csv,txt
+source.include_patterns = ualc_valley/maps/*
+source.exclude_dirs = tools, .github, bin, .buildozer, __pycache__
+version = 1.0
+requirements = python3,pygame,plyer,android
+orientation = landscape
+fullscreen = 1
+android.permissions = READ_EXTERNAL_STORAGE
+android.api = 33
+android.minapi = 24
+android.archs = arm64-v8a, armeabi-v7a
+android.accept_sdk_license = True
+
+[buildozer]
+log_level = 2
+warn_on_root = 1
