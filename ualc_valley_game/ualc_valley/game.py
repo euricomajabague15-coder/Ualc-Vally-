@@ -32,6 +32,23 @@ def make_font(size):
 
 
 class Game(Screens):
+    def boot(self, text):
+        """Draw a start-up message straight on the window (the map takes a while to load on a phone)."""
+        try:
+            win = pygame.display.get_surface()
+            ww, wh = win.get_size()
+            win.fill((24, 16, 16))
+            lg = assets.logo(max(80, min(200, wh // 4)))
+            if lg:
+                win.blit(lg, lg.get_rect(center=(ww // 2, wh // 2 - wh // 8)))
+            f = pygame.font.Font(None, max(26, wh // 16))
+            t = f.render(text, True, (255, 220, 160))
+            win.blit(t, t.get_rect(center=(ww // 2, wh // 2 + wh // 6)))
+            pygame.display.flip()
+            pygame.event.pump()
+        except Exception:
+            pass
+
     def __init__(self):
         mark("pygame.init")
         pygame.init()
@@ -41,7 +58,10 @@ class Game(Screens):
             pass
         mark("set_mode")
         pygame.display.set_mode((W, H), pygame.RESIZABLE)    # the window can be resized or made fullscreen (F11)
+        self.t0 = pygame.time.get_ticks()
+        self.frame_no = 0
         self.fullscreen = False
+        self.boot("Starting...")
         self.W, self.H = W, H                                # size of the game view; it follows the window shape
         self.screen = pygame.Surface((self.W, self.H))       # everything is drawn here, then scaled to the window
         self._win_size = None
@@ -56,6 +76,7 @@ class Game(Screens):
         self.small = make_font(14)
         self.med = make_font(24)
         mark("sprites")
+        self.boot("Loading pictures...")
         assets.load()
         mark("custom lessons")
         self.coins = 0
@@ -79,7 +100,9 @@ class Game(Screens):
         self.save_flash = 0.0
         self.started = False     # becomes True once a game is running (nothing is saved before)
         mark("map")
+        self.boot("Loading the campus map...")
         self.build_world()
+        self.boot("Almost ready...")
         mark("map loaded")
         self.cam = pygame.Vector2(0, 0)
         self.new_day()
@@ -277,6 +300,11 @@ class Game(Screens):
         if size != (ww, wh):
             win.fill((0, 0, 0))
         win.blit(pic, ((ww - size[0]) // 2, (wh - size[1]) // 2))
+        if pygame.time.get_ticks() - self.t0 < 25000:          # first seconds: show that drawing works
+            note = self.small.render(f"UALC Valley  window {ww}x{wh}  view {self.W}x{self.H}  frame {self.frame_no}",
+                                     True, (255, 255, 0))
+            pygame.draw.rect(win, (0, 0, 0), (66, 36, note.get_width() + 12, note.get_height() + 8))
+            win.blit(note, (72, 40))
         pygame.display.flip()
 
     def toggle_fullscreen(self):
@@ -693,6 +721,7 @@ class Game(Screens):
                 self.draw_all()
                 self.present()
                 frames += 1
+                self.frame_no = frames
                 if frames == 3:
                     mark("running")
                 await asyncio.sleep(0)            # lets a web browser breathe (harmless on a computer)

@@ -72,25 +72,32 @@ _KEEP = []        # keeps the pop-up objects alive
 
 
 def window_popup(text):
-    """Fallback: draw the text in a pygame window."""
+    """Draw the text in a pygame window (large enough to read on a phone)."""
     import pygame
     pygame.init()
     screen = pygame.display.set_mode((960, 540))
-    font = pygame.font.Font(None, 22)
+    ww, wh = screen.get_size()
+    font = pygame.font.Font(None, max(22, wh // 30))
     lines = []
-    for raw in text.splitlines()[-30:]:
-        while len(raw) > 105:
-            lines.append(raw[:105])
-            raw = "  " + raw[105:]
+    for raw in text.splitlines()[-60:]:
+        while font.size(raw)[0] > ww - 24 and len(raw) > 10:
+            cut = len(raw)
+            while cut > 10 and font.size(raw[:cut])[0] > ww - 24:
+                cut -= 4
+            lines.append(raw[:cut])
+            raw = "  " + raw[cut:]
         lines.append(raw)
+    step = font.get_linesize()
+    maxlines = max(5, (wh - 20) // step)
+    lines = lines[:maxlines]
     clock = pygame.time.Clock()
     while True:
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
                 return
         screen.fill((20, 10, 10))
-        for i, line in enumerate(lines[:32]):
-            screen.blit(font.render(line, True, (255, 220, 160)), (12, 10 + i * 16))
+        for i, line in enumerate(lines):
+            screen.blit(font.render(line, True, (255, 220, 160)), (12, 10 + i * step))
         pygame.display.flip()
         clock.tick(15)
 
@@ -109,11 +116,10 @@ def report(title, text):
         if problem:
             note("popup failed: " + problem.replace("\n", " | ")[-300:])
             text = text + "\n\n(The pop-up box failed:)\n" + problem
-    if problem or not ON_ANDROID:
-        try:
-            window_popup(title + "\n\n" + text)
-        except Exception:
-            pass
+    try:                       # also draw it in a normal window (in case the pop-up box cannot be seen)
+        window_popup(title + "\n\n" + text)
+    except Exception:
+        pass
     while ON_ANDROID:          # stay alive so the box can be read and photographed
         time.sleep(1)
 
