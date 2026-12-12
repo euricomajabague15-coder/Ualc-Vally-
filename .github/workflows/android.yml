@@ -18,7 +18,11 @@ jobs:
           pip install --upgrade buildozer cython==0.29.36
       - name: Build the APK
         working-directory: ualc_valley_game
-        run: buildozer -v android debug
+        run: |
+          buildozer -v android debug || true
+          SDK=$HOME/.buildozer/android/platform/android-sdk
+          yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK "build-tools;34.0.0" || true
+          buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with:
           name: ualc-valley-apk
