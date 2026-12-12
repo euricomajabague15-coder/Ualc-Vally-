@@ -17,8 +17,9 @@ jobs:
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install --upgrade buildozer cython==0.29.36
       - name: Build the APK
+        working-directory: ualc_valley_game
         run: buildozer -v android debug
       - uses: actions/upload-artifact@v4
         with:
           name: ualc-valley-apk
-          path: bin/*.apk
+          path: ualc_valley_game/bin/*.apk
