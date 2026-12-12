@@ -23,6 +23,13 @@ POINTER_EVENTS = (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTI
                   pygame.FINGERDOWN, pygame.FINGERUP, pygame.FINGERMOTION)
 
 
+def make_font(size):
+    """A bold font. On Android there are no system fonts to search, so pygame's own font is used."""
+    if os.environ.get("ANDROID_PRIVATE"):
+        return pygame.font.Font(None, int(size * 1.15))
+    return pygame.font.SysFont("arial", size, bold=True)
+
+
 class Game(Screens):
     def __init__(self):
         pygame.init()
@@ -36,10 +43,10 @@ class Game(Screens):
         self.kb_shift = False                                 # on-screen keyboard
         pygame.display.set_caption("UALC Valley")
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.SysFont("arial", 18, bold=True)
-        self.big = pygame.font.SysFont("arial", 40, bold=True)
-        self.small = pygame.font.SysFont("arial", 14, bold=True)
-        self.med = pygame.font.SysFont("arial", 24, bold=True)
+        self.font = make_font(18)
+        self.big = make_font(40)
+        self.small = make_font(14)
+        self.med = make_font(24)
         assets.load()
         self.coins = 0
         self.points = 0
