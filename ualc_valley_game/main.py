@@ -36,34 +36,39 @@ def read(name):
 
 
 def android_popup(title, text):
-    """Show a pop-up box with the text using Android's own widgets (works even if pygame will not load)."""
-    from jnius import autoclass, PythonJavaClass, java_method
+    """Show a pop-up box with the text using Android's own widgets (works even if pygame will not load).
+    Returns None when it worked, otherwise the reason it did not."""
+    try:
+        from jnius import autoclass, PythonJavaClass, java_method
 
-    activity = autoclass("org.kivy.android.PythonActivity").mActivity
-    Builder = autoclass("android.app.AlertDialog$Builder")
+        activity = autoclass("org.kivy.android.PythonActivity").mActivity
+        Builder = autoclass("android.app.AlertDialog$Builder")
+        problem = []
 
-    class Ui(PythonJavaClass):
-        __javainterfaces__ = ["java/lang/Runnable"]
-        __javacontext__ = "app"
+        class Ui(PythonJavaClass):
+            __javainterfaces__ = ["java/lang/Runnable"]
+            __javacontext__ = "app"
 
-        def __init__(self, fn):
-            super().__init__()
-            self.fn = fn
+            @java_method("()V")
+            def run(self):
+                try:
+                    b = Builder(activity)
+                    b.setTitle(title)
+                    b.setMessage(text)
+                    b.setCancelable(True)
+                    b.show()
+                except Exception:
+                    problem.append(traceback.format_exc())
 
-        @java_method("()V")
-        def run(self):
-            try:
-                b = Builder(activity)
-                b.setTitle(title)
-                b.setMessage(text)
-                b.setCancelable(True)
-                b.show()
-            except Exception:
-                pass
+        _KEEP.append(Ui())
+        activity.runOnUiThread(_KEEP[-1])
+        time.sleep(1.5)
+        return problem[0][-600:] if problem else None
+    except BaseException:
+        return traceback.format_exc()[-600:]
 
-    keep = Ui(None)
-    activity.runOnUiThread(keep)
-    return keep
+
+_KEEP = []        # keeps the pop-up objects alive
 
 
 def window_popup(text):
@@ -98,18 +103,33 @@ def report(title, text):
     except OSError:
         pass
     print(text, file=sys.stderr)
-    shown = None
+    problem = None
     if ON_ANDROID:
+        problem = android_popup(title, text[-1800:])
+        if problem:
+            note("popup failed: " + problem.replace("\n", " | ")[-300:])
+            text = text + "\n\n(The pop-up box failed:)\n" + problem
+    if problem or not ON_ANDROID:
         try:
-            shown = android_popup(title, text[-1800:])
+            window_popup(title + "\n\n" + text)
         except Exception:
-            shown = None
-        while True:          # stay alive so the box can be read and photographed
-            time.sleep(1)
-    try:
-        window_popup(title + "\n\n" + text)
-    except Exception:
-        pass
+            pass
+    while ON_ANDROID:          # stay alive so the box can be read and photographed
+        time.sleep(1)
+
+
+def watchdog():
+    """If the game has not started drawing after 12 seconds, show how far it got (it may be stuck)."""
+    shown = 0
+    for wait in (12, 30, 60):
+        time.sleep(wait)
+        last = read("progress.txt").splitlines()[-1:] or ["(nothing)"]
+        if last[0] == "running":
+            return
+        shown += 1
+        android_popup("UALC Valley is slow to start (check %d)" % shown,
+                      "Last step reached: " + last[0] + "\n\nAll steps:\n" + read("progress.txt")[-900:] +
+                      "\n\nPlease send a photo of this.")
 
 
 def main():
@@ -126,7 +146,15 @@ def main():
     except Exception:
         fault_file = None
     note("main.py started")
-    if old_fault:
+    if ON_ANDROID:
+        import threading
+        threading.Thread(target=watchdog, daemon=True).start()
+        steps = old_steps.splitlines()
+        if steps and steps[-1] not in ("running", "closed"):
+            android_popup("The last start did not finish",
+                          "It stopped after: " + steps[-1] + "\n\nSteps:\n" + old_steps[-700:] +
+                          ("\n\nCrash report:\n" + old_fault[-500:] if old_fault else ""))
+    if old_fault and not ON_ANDROID:
         report("The last start crashed", "Native crash report from the last start:\n" + old_fault[-1500:] +
                "\n\nSteps of the last start:\n" + old_steps[-300:])
     try:

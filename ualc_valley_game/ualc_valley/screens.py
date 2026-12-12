@@ -59,9 +59,10 @@ class Screens:
         self.panel(panel)
         title = self.big.render("UALC Valley", True, GOLD)
         self.screen.blit(title, title.get_rect(center=(self.W // 2, panel.y + 30)))
-        a = assets.ASSETS.person("player", "down", 0)
         b = assets.ASSETS.person("teacher", "down", 0)
-        self.screen.blit(a, (panel.x + 20, panel.y + 6))
+        lg = assets.logo(54)
+        if lg:
+            self.screen.blit(lg, (panel.x + 14, panel.y + 4))
         self.screen.blit(b, (panel.right - 20 - b.get_width(), panel.y + 6))
 
         blink = (pygame.time.get_ticks() // 450) % 2 == 0
@@ -89,6 +90,9 @@ class Screens:
         overlay.fill((0, 0, 0, 170))
         self.screen.blit(overlay, (0, 0))
         panel = pygame.Rect(self.W // 2 - 270, 130, 540, 340)
+        lg = assets.logo(112)
+        if lg:
+            self.screen.blit(lg, lg.get_rect(center=(self.W // 2, 66)))
         self.panel(panel)
         title = self.big.render("Welcome back!", True, GOLD)
         self.screen.blit(title, title.get_rect(center=(self.W // 2, panel.y + 52)))

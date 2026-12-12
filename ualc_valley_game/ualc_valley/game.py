@@ -35,6 +35,10 @@ class Game(Screens):
     def __init__(self):
         mark("pygame.init")
         pygame.init()
+        try:
+            pygame.display.set_icon(assets.logo(64))          # window icon on a computer
+        except Exception:
+            pass
         mark("set_mode")
         pygame.display.set_mode((W, H), pygame.RESIZABLE)    # the window can be resized or made fullscreen (F11)
         self.fullscreen = False

@@ -56,6 +56,21 @@ class Assets:
         return self._rot[key]
 
 
+_LOGO = {}
+
+
+def logo(size):
+    """The school logo (a round picture) scaled to `size` pixels; None if the file is missing."""
+    if size not in _LOGO:
+        try:
+            import os
+            raw = pygame.image.load(os.path.join(os.path.dirname(__file__), "logo.png"))
+            _LOGO[size] = pygame.transform.smoothscale(raw, (size, size))
+        except Exception:
+            _LOGO[size] = None
+    return _LOGO[size]
+
+
 def load():
     """Create the shared Assets (needs the display to be started first)."""
     global ASSETS
