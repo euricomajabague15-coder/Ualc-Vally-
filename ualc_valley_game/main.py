@@ -110,6 +110,8 @@ def report(title, text):
     except OSError:
         pass
     print(text, file=sys.stderr)
+    if sys.platform == "emscripten":          # web page: the error is in the browser console
+        return
     problem = None
     if ON_ANDROID:
         problem = android_popup(title, text[-1800:])
