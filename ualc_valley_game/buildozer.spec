@@ -7,7 +7,7 @@ source.include_exts = py,png,json,csv,txt
 source.include_patterns = ualc_valley/maps/*
 source.exclude_dirs = tools, .github, bin, .buildozer, __pycache__
 version = 1.0
-requirements = python3==3.11.5,hostpython3==3.11.5,pygame,plyer,android
+requirements = python3==3.11.5,hostpython3==3.11.5,pygame==2.6.1,plyer,android
 orientation = landscape
 fullscreen = 1
 android.permissions = READ_EXTERNAL_STORAGE
