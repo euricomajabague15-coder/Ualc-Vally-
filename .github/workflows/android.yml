@@ -19,6 +19,9 @@ jobs:
       - name: Build the APK
         working-directory: ualc_valley_game
         run: |
+          export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
+          export PATH=$JAVA_HOME/bin:$PATH
+          java -version
           buildozer -v android debug || true
           SDK=$HOME/.buildozer/android/platform/android-sdk
           yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK "build-tools;34.0.0" || true
