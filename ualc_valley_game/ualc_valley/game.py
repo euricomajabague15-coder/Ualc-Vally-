@@ -12,6 +12,7 @@ from . import assets
 from .controls import Controls
 from .entities import Chair, Player, Trash
 from . import lessons
+from .trace import mark
 from .questions import QUESTIONS
 from .savegame import load_game, write_save
 from .screens import Screens
@@ -32,7 +33,9 @@ def make_font(size):
 
 class Game(Screens):
     def __init__(self):
+        mark("pygame.init")
         pygame.init()
+        mark("set_mode")
         pygame.display.set_mode((W, H), pygame.RESIZABLE)    # the window can be resized or made fullscreen (F11)
         self.fullscreen = False
         self.W, self.H = W, H                                # size of the game view; it follows the window shape
@@ -43,11 +46,14 @@ class Game(Screens):
         self.kb_shift = False                                 # on-screen keyboard
         pygame.display.set_caption("UALC Valley")
         self.clock = pygame.time.Clock()
+        mark("fonts")
         self.font = make_font(18)
         self.big = make_font(40)
         self.small = make_font(14)
         self.med = make_font(24)
+        mark("sprites")
         assets.load()
+        mark("custom lessons")
         self.coins = 0
         self.points = 0
         self.used_q = set()
@@ -68,7 +74,9 @@ class Game(Screens):
         self.autosave_t = 0.0
         self.save_flash = 0.0
         self.started = False     # becomes True once a game is running (nothing is saved before)
+        mark("map")
         self.build_world()
+        mark("map loaded")
         self.cam = pygame.Vector2(0, 0)
         self.new_day()
         # user information, entered on the start screen before the first day
@@ -79,8 +87,10 @@ class Game(Screens):
         os_name = platform.system() or "Unknown"
         self.device = f"{ {'Darwin': 'macOS'}.get(os_name, os_name) } computer"
         self.touch = False
+        mark("saved game")
         self.saved = load_game(n_chairs=len(self.chairs), size=(self.world.width, self.world.height))
         self.state = "continue" if self.saved else "profile"
+        mark("ready")
 
     # --- saving / loading
     @property
@@ -156,6 +166,7 @@ class Game(Screens):
         self.say(f"Welcome back, {self.player_name}!", 3.0)
 
     def quit_game(self):
+        mark("closed")
         self.save_progress()
         pygame.quit()
         sys.exit()
@@ -650,6 +661,7 @@ class Game(Screens):
 
     async def run_async(self):
         import asyncio
+        frames = 0
         try:
             while True:
                 dt = min(self.clock.tick(FPS) / 1000, 0.05)
@@ -671,9 +683,14 @@ class Game(Screens):
                     self.load_csv_path(path)
                 if self.state == "play":
                     self.update(dt)
+                if frames < 3:
+                    mark(f"frame {frames} start")
                 self.fit_window()
                 self.draw_all()
                 self.present()
+                frames += 1
+                if frames == 3:
+                    mark("running")
                 await asyncio.sleep(0)            # lets a web browser breathe (harmless on a computer)
         except KeyboardInterrupt:
             self.quit_game()
