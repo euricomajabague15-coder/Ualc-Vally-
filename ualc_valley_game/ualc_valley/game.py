@@ -26,7 +26,7 @@ POINTER_EVENTS = (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTI
 
 def make_font(size):
     """A bold font. On Android there are no system fonts to search, so pygame's own font is used."""
-    if os.environ.get("ANDROID_PRIVATE"):
+    if os.environ.get("ANDROID_PRIVATE") or sys.platform == "emscripten":      # phone app / web page
         return pygame.font.Font(None, int(size * 1.15))
     return pygame.font.SysFont("arial", size, bold=True)
 
@@ -113,7 +113,14 @@ class Game(Screens):
         self.profile_err = ""
         os_name = platform.system() or "Unknown"
         self.device = f"{ {'Darwin': 'macOS'}.get(os_name, os_name) } computer"
+        if sys.platform == "emscripten":
+            self.device = "Web browser"
         self.touch = False
+        if sys.platform == "emscripten":                          # web page: a touch screen gets the on-screen controls
+            try:
+                self.touch = int(platform.window.navigator.maxTouchPoints) > 0
+            except Exception:
+                pass
         mark("saved game")
         self.saved = load_game(n_chairs=len(self.chairs), size=(self.world.width, self.world.height))
         self.state = "continue" if self.saved else "profile"
@@ -269,8 +276,27 @@ class Game(Screens):
         self.cam.y = max(0, min(self.world.height - self.H, self.player.pos.y - self.H / 2))
 
     # --- responsive window
+    def web_resize(self):
+        """Web page: make the game's canvas fill the browser window (and follow it when it changes)."""
+        try:
+            win = platform.window
+            iw, ih = float(win.innerWidth), float(win.innerHeight)
+            dpr = max(1.0, min(2.0, float(win.devicePixelRatio or 1)))
+            s = min(dpr, 1600.0 / iw, 900.0 / ih)                 # sharp, but not heavier than needed
+            target = (max(320, int(iw * s)), max(200, int(ih * s)))
+            if target != getattr(self, "_web_target", None):
+                self._web_target = target
+                pygame.display.set_mode(target, pygame.RESIZABLE)
+                cv = win.document.getElementById("canvas")
+                if cv:
+                    cv.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0;padding:0;"
+        except Exception:
+            pass
+
     def fit_window(self):
         """Match the game view to the window: a wider window shows more of the map."""
+        if sys.platform == "emscripten" and self.frame_no % 10 == 0:
+            self.web_resize()
         ww, wh = pygame.display.get_surface().get_size()
         if (ww, wh) == self._win_size or wh <= 0:
             return
@@ -300,7 +326,7 @@ class Game(Screens):
         if size != (ww, wh):
             win.fill((0, 0, 0))
         win.blit(pic, ((ww - size[0]) // 2, (wh - size[1]) // 2))
-        if pygame.time.get_ticks() - self.t0 < 25000:          # first seconds: show that drawing works
+        if os.environ.get("ANDROID_PRIVATE") and pygame.time.get_ticks() - self.t0 < 25000:   # phone app: show that drawing works
             note = self.small.render(f"UALC Valley  window {ww}x{wh}  view {self.W}x{self.H}  frame {self.frame_no}",
                                      True, (255, 255, 0))
             pygame.draw.rect(win, (0, 0, 0), (66, 36, note.get_width() + 12, note.get_height() + 8))
