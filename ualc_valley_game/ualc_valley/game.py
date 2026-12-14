@@ -1,4 +1,5 @@
 """The Game class: state, rules, drawing and the main loop."""
+import json
 import math
 import os
 import platform
@@ -14,7 +15,7 @@ from .entities import Chair, Npc, Player, Trash
 from . import lessons
 from .trace import mark
 from .questions import QUESTIONS
-from .savegame import load_game, write_save
+from .savegame import clean_save, load_game, write_save
 from .screens import Screens
 from .settings import *  # noqa: F401,F403
 from .worldmap import WorldMap
@@ -86,6 +87,7 @@ class Game(Screens):
         self.csv_name, self.custom = lessons.load_lessons(SAVE_PATH)     # lessons the player uploaded
         self.web_wait = False
         self.android_path = ""
+        self.android_kind = "csv"
         self.quiz = None
         self.day = 1
         self.reputation = 0
@@ -480,6 +482,7 @@ class Game(Screens):
         if os.environ.get("ANDROID_PRIVATE"):                      # Android: the system file chooser (plyer)
             try:
                 from plyer import filechooser
+                self.android_kind = "csv"
                 filechooser.open_file(on_selection=lambda sel: setattr(self, "android_path", sel[0] if sel else ""),
                                       filters=["*.csv", "*.txt"])
             except Exception:
@@ -510,6 +513,7 @@ class Game(Screens):
         self.say("Back to the teacher's own lessons", 3)
 
     def poll_web_file(self):
+        """The browser's file picker answers later: pick up the CSV or save file it read."""
         try:
             data = platform.window._ualc_csv
             if data:
@@ -517,8 +521,100 @@ class Game(Screens):
                 self.web_wait = False
                 qs, warn = lessons.parse_csv(str(data.text))
                 self.use_csv(str(data.name), qs, warn)
+            sv = platform.window._ualc_save
+            if sv:
+                platform.window._ualc_save = None
+                self.web_wait = False
+                self.import_save_text(str(sv.text))
         except Exception:
             self.web_wait = False
+
+    # --- backing up / restoring the saved game (to move it to another device)
+    def export_save(self):
+        """Save a copy of the progress as a file (a download on the web)."""
+        if not self.started:
+            self.say("Start a game first, then back it up", 3)
+            return
+        self.save_progress()
+        text = json.dumps(self.to_save(), indent=1)
+        name = "ualc_valley_save.json"
+        if sys.platform == "emscripten":
+            try:
+                platform.window.eval(
+                    "var t=" + json.dumps(text) + ";var b=new Blob([t],{type:'application/json'});"
+                    "var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='" + name + "';"
+                    "document.body.appendChild(a);a.click();"
+                    "setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);")
+                self.say("Backup downloaded: " + name + " (look in your Downloads)", 5)
+            except Exception:
+                self.say("Could not download the backup here", 3)
+            return
+        path = ""
+        if os.environ.get("ANDROID_PRIVATE"):
+            path = os.path.join("/sdcard/Download", name)
+        else:
+            path = lessons.save_file_dialog("Back up your UALC Valley progress", name)
+            if not path:
+                path = os.path.join(os.path.expanduser("~"), name)
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.say("Backup saved: " + path, 5)
+        except OSError:
+            self.say("Could not write the backup file", 3)
+
+    def import_save(self):
+        """Ask for a backup file: a file window on a computer, the browser's file picker on the web."""
+        if sys.platform == "emscripten":
+            try:
+                platform.window.eval(
+                    "window._ualc_save=null;var i=document.createElement('input');i.type='file';"
+                    "i.accept='.json,.txt';i.onchange=function(){var f=i.files[0];if(!f)return;"
+                    "var r=new FileReader();r.onload=function(){window._ualc_save={name:f.name,text:r.result}};"
+                    "r.readAsText(f)};i.click();")
+                self.web_wait = True
+            except Exception:
+                self.say("File picking is not available here", 3)
+            return
+        if os.environ.get("ANDROID_PRIVATE"):
+            try:
+                from plyer import filechooser
+                self.android_kind = "save"
+                filechooser.open_file(on_selection=lambda sel: setattr(self, "android_path", sel[0] if sel else ""),
+                                      filters=["*.json", "*.txt"])
+            except Exception:
+                self.say("Could not open the file chooser", 3)
+            return
+        path = lessons.pick_file_dialog("Choose your UALC Valley backup file",
+                                        (("Save files", "*.json *.txt"), ("All files", "*.*")))
+        if path:
+            self.import_save_path(path)
+        else:
+            self.say("Tip: you can also drag the backup .json file onto the game window", 3.5)
+
+    def import_save_path(self, path):
+        try:
+            with open(path, "rb") as f:
+                text = f.read(3_000_000).decode("utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            self.say("I could not read that file", 3.5)
+            return
+        self.import_save_text(text)
+
+    def import_save_text(self, text):
+        """Use a backup: check it, keep it as the saved game and continue from it."""
+        try:
+            raw = json.loads(text)
+            data = clean_save(raw, len(self.chairs), (self.world.width, self.world.height))
+        except (ValueError, TypeError):
+            raw = data = None
+        if data is None:
+            self.say("That is not a UALC Valley backup file", 4)
+            return
+        write_save(raw)                          # the checked original (the cleaned copy is not saved again)
+        self.saved = data
+        self.apply_save(data)
+        self.say(f"Backup restored: welcome back, {self.player_name}!", 4)
 
     def lesson_source(self):
         """(list of question dicts, set of used indexes) - the player's CSV if there is one."""
@@ -779,13 +875,20 @@ class Game(Screens):
                         self.save_progress()                # the phone app was minimised
                     elif e.type in POINTER_EVENTS:
                         self.controls.handle(e)
-                    elif e.type == pygame.DROPFILE and self.state in ("play", "summary"):
-                        self.load_csv_path(e.file)         # a file dragged onto the window
+                    elif e.type == pygame.DROPFILE:               # a file dragged onto the window
+                        if e.file.lower().endswith(".json"):
+                            self.import_save_path(e.file)
+                        elif self.state in ("play", "summary"):
+                            self.load_csv_path(e.file)
                 if self.web_wait:
                     self.poll_web_file()
                 if self.android_path:
                     path, self.android_path = self.android_path, ""
-                    self.load_csv_path(path)
+                    kind, self.android_kind = self.android_kind, "csv"
+                    if kind == "save":
+                        self.import_save_path(path)
+                    else:
+                        self.load_csv_path(path)
                 if self.state == "play":
                     self.update(dt)
                 if frames < 3:

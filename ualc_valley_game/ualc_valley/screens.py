@@ -78,6 +78,8 @@ class Screens:
             self.controls.add(box, lambda i=i: self.set_field(i))     # click / tap a box to edit it
 
         self.text(f"Device: {self.device_name}", (panel.x + 40, panel.y + 190), self.small, (150, 210, 255))
+        self.button((panel.right - 196, panel.y + 184, 170, 26), "Restore a backup file", self.import_save,
+                    (150, 210, 255), self.small)
         if self.profile_err:
             self.text(self.profile_err, (panel.x + 40, panel.y + 210), self.small, (240, 130, 130))
         elif self.saved:
@@ -113,6 +115,8 @@ class Screens:
                     lambda: self.apply_save(self.saved), GREEN)
         self.button((panel.x + 70, panel.y + 262, panel.w - 140, 44), "Start a new game",
                     self.new_game_screen, (240, 190, 120))
+        self.button((panel.x + 150, panel.y + 311, panel.w - 300, 24), "Restore a backup file",
+                    self.import_save, (150, 210, 255), self.small)
 
     # --- drawing
     def wrap(self, text, font, width):
@@ -382,8 +386,10 @@ class Screens:
             by = 66 + self.minimap.get_height() + 14
             self.button((self.W - 82, by, 70, 26), "Quit", self.quit_game, (240, 130, 130), self.small)
             self.button((self.W - 106, by + 32, 94, 26), "Load CSV", self.choose_csv, (150, 210, 255), self.small)
+            self.button((self.W - 106, by + 64, 94, 26), "Back up", self.export_save, (170, 240, 170), self.small)
+            self.button((self.W - 106, by + 96, 94, 26), "Restore", self.import_save, (170, 240, 170), self.small)
             if self.custom:
-                self.button((self.W - 106, by + 64, 94, 26), "Reset", self.reset_csv, (240, 190, 120), self.small)
+                self.button((self.W - 106, by + 128, 94, 26), "Reset", self.reset_csv, (240, 190, 120), self.small)
         if self.save_flash > 0 and self.state != "profile":
             ok = self.small.render("Progress saved", True, (170, 240, 170))
             pygame.draw.rect(self.screen, UI_BG, (self.W - ok.get_width() - 20, self.H - 28, ok.get_width() + 12, 22), border_radius=5)

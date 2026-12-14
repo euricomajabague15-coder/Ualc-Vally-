@@ -3,6 +3,7 @@ import json
 import os
 
 from .questions import QUESTIONS
+from . import webstore
 from .settings import (BAG_MAX, DAY_END, DAY_START, ID_MAX, LESSONS_PER_DAY, MAX_ENERGY,
                        NAME_MAX, SAVE_PATH, SAVE_VERSION, TRASH_KINDS)
 
@@ -105,8 +106,19 @@ def _clean_quiz(q):
         return None
 
 
+LS_KEY = "ualc_valley_save"
+
+
 def load_game(path=None, n_chairs=0, size=(800, 600)):
-    """Read the save file. Returns clean data, or None if there is no usable save."""
+    """Read the save file (on the web: the copy kept in the browser). Returns clean data, or None if there is no usable save."""
+    raw = webstore.get(LS_KEY)
+    if raw:
+        try:
+            data = clean_save(json.loads(raw), n_chairs, size)
+            if data is not None:
+                return data
+        except (ValueError, TypeError):
+            pass
     path = path or SAVE_PATH
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -116,9 +128,10 @@ def load_game(path=None, n_chairs=0, size=(800, 600)):
 
 
 def write_save(data, path=None):
-    """Write the save file safely (temp file first, then swap). True on success."""
+    """Write the save file safely (temp file first, then swap); on the web also into the browser's storage. True on success."""
     path = path or SAVE_PATH
     tmp = path + ".tmp"
+    ok = False
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(tmp, "w", encoding="utf-8") as f:
@@ -126,6 +139,12 @@ def write_save(data, path=None):
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
-        return True
+        ok = True
     except OSError:
-        return False
+        pass
+    try:
+        if webstore.put(LS_KEY, json.dumps(data)):
+            ok = True
+    except (TypeError, ValueError):
+        pass
+    return ok
