@@ -77,7 +77,13 @@ class Screens:
             self.text(shown, (box.x + 12, box.y + 7))
             self.controls.add(box, lambda i=i: self.set_field(i))     # click / tap a box to edit it
 
-        self.text(f"Device: {self.device_name}", (panel.x + 40, panel.y + 190), self.small, (150, 210, 255))
+        st = getattr(self, "store_status", "off")
+        if st == "ok":
+            self.text("Saves: kept in this browser", (panel.x + 40, panel.y + 190), self.small, (170, 240, 170))
+        elif st == "blocked":
+            self.text("Saves: NOT kept (blocked)", (panel.x + 40, panel.y + 190), self.small, (240, 130, 130))
+        else:
+            self.text(f"Device: {self.device_name}", (panel.x + 40, panel.y + 190), self.small, (150, 210, 255))
         self.button((panel.right - 196, panel.y + 184, 170, 26), "Restore a backup file", self.import_save,
                     (150, 210, 255), self.small)
         if self.profile_err:

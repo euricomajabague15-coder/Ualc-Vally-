@@ -13,6 +13,8 @@ from . import assets
 from .controls import Controls
 from .entities import Chair, Npc, Player, Trash
 from . import lessons
+from . import webstore
+from .savegame import LS_KEY
 from .trace import mark
 from .questions import QUESTIONS
 from .savegame import clean_save, load_game, write_save
@@ -123,6 +125,7 @@ class Game(Screens):
                 self.touch = int(platform.window.navigator.maxTouchPoints) > 0
             except Exception:
                 pass
+        self.store_status = webstore.status()                   # web page: is the browser keeping data for us?
         mark("saved game")
         self.saved = load_game(n_chairs=len(self.chairs), size=(self.world.width, self.world.height))
         self.state = "continue" if self.saved else "profile"
@@ -161,7 +164,9 @@ class Game(Screens):
             return False
         ok = write_save(self.to_save())
         self.autosave_t = 0.0
-        if ok:
+        if sys.platform == "emscripten" and not webstore.get(LS_KEY):
+            self.say("This browser is not keeping your save (private tab or blocked storage)", 5)
+        elif ok:
             self.save_flash = 1.6
         else:
             self.say("Could not save your progress!", 3.0)

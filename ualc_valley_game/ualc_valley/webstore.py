@@ -50,3 +50,19 @@ def remove(key):
             ls.removeItem(key)
         except Exception:
             pass
+
+
+def status():
+    """'off' when not a web page, 'ok' when the browser keeps data for this game, 'blocked' when it does not."""
+    if sys.platform != "emscripten":
+        return "off"
+    ls = _ls()
+    if ls is None:
+        return "blocked"
+    try:
+        ls.setItem("ualc_probe", "1")
+        ok = str(ls.getItem("ualc_probe")) == "1"
+        ls.removeItem("ualc_probe")
+        return "ok" if ok else "blocked"
+    except Exception:
+        return "blocked"
