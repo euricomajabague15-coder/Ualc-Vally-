@@ -221,6 +221,10 @@ class Screens:
         scr, world, A = self.screen, self.world, assets.ASSETS
         cx, cy = int(self.cam.x), int(self.cam.y)
         scr.blit(world.image, (0, 0), pygame.Rect(cx, cy, self.W, self.H))
+        up = self.player.floor == 1 and world.floor1                # upstairs in the main building: its own floor is drawn over the ground floor
+        if up:
+            fr = world.floor1["rect"]
+            scr.blit(world.floor1["image"], (fr.x - cx, fr.y - cy))
         view = pygame.Rect(cx - 90, cy - 40, self.W + 180, self.H + 220)       # draw only what can be seen
         items = []
         for i, t in enumerate(world.trees):
@@ -230,13 +234,16 @@ class Screens:
             if view.collidepoint(b.x, b.y):
                 items.append((b.y + 22, "bin", i))
         for c in self.chairs:
-            if view.collidepoint(c.pos.x, c.pos.y):
+            if c.floor == self.player.floor and view.collidepoint(c.pos.x, c.pos.y):
                 items.append((c.pos.y + 12, "chair", c))
         for g in self.garbage:
             if not g.collected and view.collidepoint(g.pos.x, g.pos.y):
                 items.append((g.pos.y, "trash", g))
         if view.collidepoint(self.teacher_pos.x, self.teacher_pos.y):
             items.append((self.teacher_pos.y + 10, "teacher", None))
+        for n in self.npcs:
+            if view.collidepoint(n.pos.x, n.pos.y) and not (up and world.in_building(n.pos.x, n.pos.y)):
+                items.append((n.pos.y + 10, "npc", n))
         px = self.player.pos.x
         pkey = self.player.pos.y + 10
         for i, roof in enumerate(world.roofs):                 # buildings are sorted by their bottom edge, like trees
@@ -251,6 +258,8 @@ class Screens:
         for _, kind, obj in sorted(items, key=lambda i: i[0]):
             if kind == "chair":
                 obj.draw(scr, self.cam, highlight=(obj is self.target))
+            elif kind == "npc":
+                obj.draw(scr, self.cam, self.small)
             elif kind == "teacher":
                 self.draw_teacher(int(self.teacher_pos.x - cx), int(self.teacher_pos.y - cy))
             elif kind == "tree":

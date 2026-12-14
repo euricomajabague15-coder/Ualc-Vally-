@@ -1,0 +1,14 @@
+UALC Valley as an installable app (PWA) -> Android APK with PWABuilder
+=====================================================================
+1. Upload this folder's contents to GitHub (inside the ualc_valley_game folder), and paste web.yml into
+   .github/workflows/web.yml (Settings -> Pages -> Source must be "GitHub Actions").
+2. Wait for Actions -> "Build web version" to show a green tick on build and deploy.
+3. Check https://euricomajabague15-coder.github.io/Ualc-Vally-/manifest.json opens.
+4. Go to pwabuilder.com, paste https://euricomajabague15-coder.github.io/Ualc-Vally-/ and press Start.
+5. Package for stores -> Android. Fill in:
+     App name: UALC Valley            Launcher name: UALC Valley
+     Package ID: org.ualc.ualcvalley  App version: 1.0.0.0   Version code: 1
+     Display mode: Fullscreen         Orientation: Landscape
+     Theme color: #1F5C2E             Background color: #FFFFFF
+     Fallback: Custom Chrome Tabs     Signing key: New (keep the key file + password)
+6. Generate, download the zip, send the .apk to the phone and open it.

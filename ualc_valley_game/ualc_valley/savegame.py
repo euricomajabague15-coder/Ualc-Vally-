@@ -68,6 +68,7 @@ def clean_save(raw, n_chairs, size):
         "minutes": _num(t.get("minutes"), DAY_START, DAY_END, DAY_START),
         "energy": _num(t.get("energy"), 0, MAX_ENERGY, MAX_ENERGY),
         "px": _num(t.get("px"), 0, size[0], size[0] // 2), "py": _num(t.get("py"), 0, size[1], size[1] // 2),
+        "floor": 1 if t.get("floor") == 1 else 0,
         "tidied_today": int(_num(t.get("tidied_today"), 0, 99, 0)),
         "trash_done_today": int(_num(t.get("trash_done_today"), 0, 99, 0)),
         "earned_today": int(_num(t.get("earned_today"), 0, 10 ** 6, 0)),

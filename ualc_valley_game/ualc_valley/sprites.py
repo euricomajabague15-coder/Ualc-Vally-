@@ -56,6 +56,33 @@ TEACHER_LOOK = dict(
     tie=None, pants=(112, 54, 84), shoe=(60, 36, 40),
     bag=None, bun=True, glasses=True, skirt=True)
 
+NPC_LOOKS = [          # students, a janitor and a staff member who walk around the campus
+    dict(skin=(235, 190, 150), hair=(30, 26, 26), hair_hi=(70, 62, 62), top=(56, 120, 84), top_hi=(86, 156, 114),
+         shirt=(246, 246, 250), tie=(230, 200, 60), pants=(44, 50, 90), shoe=(40, 32, 32), bag=(190, 70, 60),
+         bun=False, glasses=False, skirt=False),
+    dict(skin=(245, 205, 165), hair=(70, 40, 24), hair_hi=(110, 70, 44), top=(70, 110, 190), top_hi=(104, 146, 224),
+         shirt=(250, 250, 252), tie=None, pants=(52, 60, 110), shoe=(50, 36, 36), bag=(226, 120, 160),
+         bun=False, glasses=False, skirt=True),
+    dict(skin=(220, 170, 130), hair=(24, 20, 20), hair_hi=(60, 52, 52), top=(176, 70, 60), top_hi=(210, 100, 90),
+         shirt=(246, 246, 250), tie=(60, 60, 120), pants=(40, 44, 70), shoe=(36, 30, 30), bag=(60, 110, 170),
+         bun=False, glasses=False, skirt=False),
+    dict(skin=(240, 198, 160), hair=(120, 74, 36), hair_hi=(168, 112, 62), top=(220, 176, 60), top_hi=(244, 206, 100),
+         shirt=(250, 250, 252), tie=None, pants=(110, 70, 60), shoe=(60, 40, 36), bag=(90, 150, 100),
+         bun=True, glasses=False, skirt=True),
+    dict(skin=(250, 212, 176), hair=(42, 30, 20), hair_hi=(84, 62, 42), top=(96, 70, 150), top_hi=(130, 104, 186),
+         shirt=(246, 246, 250), tie=(210, 90, 90), pants=(48, 44, 80), shoe=(40, 34, 34), bag=(214, 150, 60),
+         bun=False, glasses=True, skirt=False),
+    dict(skin=(226, 176, 136), hair=(20, 18, 22), hair_hi=(56, 52, 60), top=(60, 150, 160), top_hi=(96, 184, 192),
+         shirt=(250, 250, 252), tie=None, pants=(46, 70, 100), shoe=(44, 36, 36), bag=(210, 90, 90),
+         bun=False, glasses=False, skirt=True),
+    dict(skin=(236, 190, 150), hair=(150, 150, 156), hair_hi=(200, 200, 206), top=(86, 120, 100), top_hi=(116, 154, 130),
+         shirt=(220, 226, 220), tie=None, pants=(74, 78, 84), shoe=(40, 40, 44), bag=None,
+         bun=False, glasses=False, skirt=False),
+    dict(skin=(240, 196, 158), hair=(60, 40, 30), hair_hi=(100, 72, 56), top=(150, 150, 168), top_hi=(184, 184, 200),
+         shirt=(250, 250, 252), tie=(70, 70, 150), pants=(60, 60, 84), shoe=(44, 38, 40), bag=None,
+         bun=False, glasses=True, skirt=False),
+]
+
 
 def make_person(look, d, frame):
     """A 16x26 'pixel' person. d: down / up / left. frame: 0 stand, 1 & 2 walk."""
