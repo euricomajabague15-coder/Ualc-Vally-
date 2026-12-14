@@ -190,7 +190,7 @@ def load_lessons(save_path):
 
 
 # --- choosing a file
-def pick_file_dialog():
+def pick_file_dialog(title="Choose your lesson CSV file", types=(("CSV files", "*.csv *.txt"), ("All files", "*.*"))):
     """Desktop: open the system 'choose a file' window. Returns a path or ''."""
     try:
         import tkinter
@@ -198,8 +198,23 @@ def pick_file_dialog():
         root = tkinter.Tk()
         root.withdraw()
         root.attributes("-topmost", True)
-        path = filedialog.askopenfilename(title="Choose your lesson CSV file",
-                                          filetypes=[("CSV files", "*.csv *.txt"), ("All files", "*.*")])
+        path = filedialog.askopenfilename(title=title, filetypes=list(types))
+        root.destroy()
+        return path or ""
+    except Exception:
+        return ""
+
+
+def save_file_dialog(title, default_name, types=(("Save files", "*.json"),)):
+    """Desktop: open the system 'save as' window. Returns a path or ''."""
+    try:
+        import tkinter
+        from tkinter import filedialog
+        root = tkinter.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        path = filedialog.asksaveasfilename(title=title, initialfile=default_name, defaultextension=".json",
+                                            filetypes=list(types))
         root.destroy()
         return path or ""
     except Exception:
