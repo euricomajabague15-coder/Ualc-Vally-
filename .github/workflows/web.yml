@@ -25,6 +25,19 @@ jobs:
           cp ualc_valley_game/main.py webgame/main.py
           cp -r ualc_valley_game/ualc_valley webgame/ualc_valley
           python -m pygbag --build webgame
+          # make the page an installable app (manifest, icons, service worker) so PWABuilder accepts it
+          cp ualc_valley_game/pwa/* webgame/build/web/
+          python - <<'PY'
+          p = "webgame/build/web/index.html"
+          s = open(p, encoding="utf-8").read()
+          tags = ('<link rel="manifest" href="manifest.json">'
+                  '<meta name="theme-color" content="#1F5C2E">'
+                  '<link rel="icon" href="icon-192.png">'
+                  '<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")}</script>')
+          if "manifest.json" not in s:
+              s = s.replace("</head>", tags + "</head>", 1) if "</head>" in s else tags + s
+          open(p, "w", encoding="utf-8").write(s)
+          PY
           ls -la webgame/build/web
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
