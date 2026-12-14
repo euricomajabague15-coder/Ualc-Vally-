@@ -24,6 +24,8 @@ import numpy as np
 import scipy.ndimage as ndi
 from PIL import Image, ImageDraw, ImageFont
 
+import main_building as mb                 # the two-storey centre building (tools/main_building.py)
+
 SCALE = 1.2          # plan pixels -> game pixels (rooms are big enough for the player)
 K = SCALE / 0.8      # details below are drawn in 'base units' (scale 0.8) and multiplied by K
 CELL = 4             # collision grid cell (game pixels)
@@ -626,13 +628,13 @@ def paint_facade(img, over, m, cols, origin, doors):
     return img
 
 
-def build_building_roofs(regions, cls, rng, doors=()):
+def build_building_roofs(regions, cls, rng, doors=(), foot=None):
     """One see-through roof picture per building (room + its walls). Doorways stay open."""
     out = []
     wall = cls == ID["wall"]
     for r in regions:
         cols = ROOF_KINDS.get(r["kind"])
-        if not cols:
+        if not cols or r["name"] in LONG_ROOMS:
             continue
         mask = r["mask"]
         ys, xs = np.nonzero(mask)
@@ -712,7 +714,13 @@ def build_building_roofs(regions, cls, rng, doors=()):
         out.append({"file": f"roof_{slug}.png", "img": img, "x": int(x0), "y": int(y0),
                     "rect": [bx - 4, by - RISE - 4, bw + 8, bh + RISE + 8], "name": r["name"],
                     "sort_y": int(y0 + np.nonzero(over_f.any(axis=1))[0].max())})
+    long_b = mb.build_elevation(foot["L"], rng, noise) if foot else None
+    if long_b:
+        out.append(long_b)
     return out
+
+
+LONG_ROOMS = ("Classroom 1", "Classroom 2", "Classroom 3")      # these three rooms form one long two-storey building
 
 
 def box(draw, r, fill, edge=(60, 44, 36)):
@@ -939,16 +947,35 @@ def build_world(plan_path):
         doors.append(rect)
         print("  added a door to", r["name"])
 
+    # the main building: the whole walled complex in the middle (old Classroom 1-3, stair block, strips). The old
+    # walls are taken away, the new walls / rooms are painted and made solid later (tools/main_building.py).
+    foot = None
+    if any(r["name"] in LONG_ROOMS for r in regions):
+        for bx0, by0, bx1, by1 in (mb.MAIN, mb.NE):
+            sub_ = cls[by0:by1, bx0:bx1]
+            sub_[sub_ == ID["wall"]] = ID["floor"]
+        foot = {"L": mb.make_layout()}
+        print("  main building:", mb.MAIN, mb.NE)
+
     arr, kind = build_art(cls, rid, regions, rng, (W, H))
     img = Image.fromarray(arr, "RGB")
     blocked_base, world_blocked = [], []
     bushes = build_details(img, cls, rid, regions, doors, rng, spawn, blocked_base, world_blocked)
     blocked_rects = [(int(x * K), int(y * K), int(w * K) + 1, int(h * K) + 1) for x, y, w, h in blocked_base] + world_blocked
+    gcells, first = [], None
+    if foot:
+        def _in_main(x, y, w, h):
+            cx_, cy_ = x + w // 2, y + h // 2
+            return any(a_ <= cx_ < c_ and b_ <= cy_ < d_ for a_, b_, c_, d_ in (mb.MAIN, mb.NE))
+        blocked_rects = [q for q in blocked_rects if not _in_main(*q)]
+        solid_g, gcells = mb.paint_ground(img, foot["L"], np.random.default_rng(77), tiles, font)
+        blocked_rects += [(int(a), int(b), int(c), int(e)) for a, b, c, e in solid_g]
+        first = mb.paint_first(foot["L"], np.random.default_rng(78), tiles, font)
 
     # armchairs in classrooms
     chairs, teacher = [], None
     for r in regions:
-        if r["kind"] != "classroom":
+        if r["kind"] != "classroom" or r["name"] in LONG_ROOMS:
             continue
         x0, y0, w, h = r["bbox"]
         inner = ndi.binary_erosion(r["mask"] & ~blocked, iterations=10)
@@ -967,7 +994,9 @@ def build_world(plan_path):
                     chairs.append({"x": int(x), "y": int(y), "room": r["name"]})
             y += PITCH[1]
     assert teacher, "teacher room not found"
-    chairs = [c for c in chairs]
+    n_ground = len(chairs)
+    if first:
+        chairs += first["chairs"]                                   # the first-floor classrooms (Room 12-14)
     # bins
     wmask = cls == ID["white"]
     dist = ndi.distance_transform_edt(wmask)
@@ -1028,14 +1057,30 @@ def build_world(plan_path):
         if len(spots) >= 420:
             break
     # unreachable chairs would be a bug
-    assert all(reach[c["y"], c["x"]] for c in chairs), "a chair cannot be reached"
+    assert all(reach[c["y"], c["x"]] for c in chairs[:n_ground]), "a chair cannot be reached"
+    if first:
+        px0, py0 = first["rect"][0], first["rect"][1]
+        reach1, _free1 = reachable(first["blocked_px"], (foot["L"]["arrive"]["left"][1] - py0, foot["L"]["arrive"]["left"][0] - px0))
+        bad = [c for c in first["chairs"] if not reach1[c["y"] - py0, c["x"] - px0]]
+        assert not bad, f"{len(bad)} first-floor chairs cannot be reached"
+        for fl in foot["L"]["flights"][1]:
+            zr = fl["rect"]
+            assert reach1[zr[1] + zr[3] // 2 - py0, zr[0] + zr[2] // 2 - px0], "a first-floor stair cannot be reached"
+        for fl in foot["L"]["flights"][0]:                          # ground floor: every flight and every door is reachable
+            zr = fl["rect"]
+            assert reach[zr[1] + zr[3] // 2, zr[0] + zr[2] // 2], "a ground-floor stair cannot be reached"
     # collision grid + room-name grid
     gh, gw = H // CELL, W // CELL
     grid = blocked_px[:gh * CELL, :gw * CELL].reshape(gh, CELL, gw, CELL).max(axis=(1, 3))
     names = [r["name"] for r in regions]
+    for c_ in gcells:
+        if c_[0] not in names:
+            names.append(c_[0])
     ids_ = np.where(rid >= 0, rid, len(names))
     rh_, rw_ = H // ROOM_CELL, W // ROOM_CELL
     room_grid = ids_[:rh_ * ROOM_CELL:ROOM_CELL, :rw_ * ROOM_CELL:ROOM_CELL]
+    for nm_, a_, b_, c_, e_ in gcells:                               # ground-floor rooms of the centre building
+        room_grid[b_ // ROOM_CELL:e_ // ROOM_CELL, a_ // ROOM_CELL:c_ // ROOM_CELL] = names.index(nm_)
     # the white yard is called Schoolyard
     names.append("Schoolyard")
     roofs = []
@@ -1044,10 +1089,10 @@ def build_world(plan_path):
     if shed_mask.any():
         roof_img, (rx, ry), (sx, sy, sw, sh) = build_roof(shed_mask, rng)
         roofs.append({"image": "shed_roof.png", "x": rx, "y": ry, "rect": [sx, sy, sw, sh]})
-    building_roofs = build_building_roofs(regions, cls, rng, doors)
+    building_roofs = build_building_roofs(regions, cls, rng, doors, foot)
     for b in building_roofs:
         roofs.append({"image": b["file"], "x": b["x"], "y": b["y"], "rect": b["rect"], "name": b["name"],
-                      "sort_y": b["sort_y"]})
+                      "sort_y": b["sort_y"], **({"rects": b["rects"]} if "rects" in b else {})})
     data = {
         "roofs": roofs,
         "width": W, "height": H, "cell": CELL, "room_cell": ROOM_CELL,
@@ -1058,6 +1103,16 @@ def build_world(plan_path):
         "room_rows": ["".join(chr(48 + min(v, 75)) for v in row) for row in room_grid.tolist()],
         "blocked_rows": ["".join("1" if v else "0" for v in row) for row in grid.tolist()],
     }
+    if first:
+        enc = lambda rows: ["".join(chr(48 + min(int(v), 75)) for v in row) for row in rows]
+        data["floor1"] = {
+            "rect": list(first["rect"]), "image": "floor1.png", "interior": list(foot["L"]["bbox"]),
+            "parts": [[a_, b_, c_ - a_, d_ - b_] for a_, b_, c_, d_ in (mb.MAIN, mb.NE)],
+            "rooms": first["rooms"], "room_rows": enc(first["room_grid"].tolist()),
+            "blocked_rows": ["".join("1" if v else "0" for v in row) for row in first["grid"].tolist()],
+        }
+        data["stairs"] = mb.zones(foot["L"])
+        data["_floor1_img"] = first["image"]
     data_roofs = building_roofs
     return img, data, (roof_img, data_roofs)
 
@@ -1071,6 +1126,9 @@ def main():
     img = Image.fromarray(paint_path(np.asarray(img.convert("RGB"))))
     img = img.quantize(colors=200, method=Image.MEDIANCUT, dither=Image.NONE)
     img.save(os.path.join(OUT_DIR, "campus_map.png"), optimize=True)
+    pic1 = data.pop("_floor1_img", None)
+    if pic1 is not None:
+        pic1.quantize(colors=160, method=Image.FASTOCTREE, dither=Image.NONE).save(os.path.join(OUT_DIR, "floor1.png"), optimize=True)
     if roof_img is not None:
         roof_img.save(os.path.join(OUT_DIR, "shed_roof.png"), optimize=True)
     for b in building_roofs:

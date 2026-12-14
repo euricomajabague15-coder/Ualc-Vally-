@@ -31,7 +31,10 @@ class Assets:
         flip = d == "right"
         key = (who, "left" if flip else d, frame)
         if key not in self._people:
-            look = sp.PLAYER_LOOK if who == "player" else sp.TEACHER_LOOK
+            if isinstance(who, int):
+                look = sp.NPC_LOOKS[who % len(sp.NPC_LOOKS)]
+            else:
+                look = sp.PLAYER_LOOK if who == "player" else sp.TEACHER_LOOK
             self._people[key] = sp.make_person(look, key[1], frame)
         img = self._people[key]
         return pygame.transform.flip(img, True, False) if flip else img

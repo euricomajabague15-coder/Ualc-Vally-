@@ -10,7 +10,7 @@ import pygame
 
 from . import assets
 from .controls import Controls
-from .entities import Chair, Player, Trash
+from .entities import Chair, Npc, Player, Trash
 from . import lessons
 from .trace import mark
 from .questions import QUESTIONS
@@ -135,7 +135,7 @@ class Game(Screens):
         today = {
             "state": self.state if self.state in ("play", "quiz", "summary") else "play",
             "minutes": self.minutes, "energy": self.energy,
-            "px": self.player.pos.x, "py": self.player.pos.y,
+            "px": self.player.pos.x, "py": self.player.pos.y, "floor": self.player.floor,
             "tidied_today": self.tidied_today, "trash_done_today": self.trash_done_today,
             "earned_today": self.earned_today, "bag": self.bag,
             "lessons_left": self.lessons_left, "points_today": self.points_today,
@@ -177,6 +177,9 @@ class Game(Screens):
         else:
             self.minutes, self.energy = t["minutes"], t["energy"]
             self.player = Player(t["px"], t["py"])
+            self.player.floor = t.get("floor", 0) if self.world.floor1 else 0
+            if self.world.blocked(self.player.rect, self.player.floor):          # saved on a spot that is a wall now
+                self.player = Player(*self.world.spawn)
             self.tidied_today, self.trash_done_today = t["tidied_today"], t["trash_done_today"]
             self.earned_today, self.bag = t["earned_today"], t["bag"]
             self.lessons_left, self.points_today = t["lessons_left"], t["points_today"]
@@ -264,11 +267,35 @@ class Game(Screens):
     # --- world: the campus map (picture + data made from the floor plan)
     def build_world(self):
         self.world = WorldMap()
-        self.chairs = [Chair((c["x"], c["y"]), i) for i, c in enumerate(self.world.chairs)]
+        self.chairs = [Chair((c["x"], c["y"]), i, c.get("floor", 0)) for i, c in enumerate(self.world.chairs)]
+        self.stair_t = 0.0                                  # short pause after using stairs (so you do not bounce back)
         self.teacher_pos = pygame.Vector2(self.world.teacher)
         self.bins = [pygame.Vector2(b) for b in self.world.bins]
+        self.npcs = self.make_npcs()
         self.minimap = pygame.transform.smoothscale(
             self.world.image, (MINIMAP_W, int(MINIMAP_W * self.world.height / self.world.width)))
+
+    def make_npcs(self, count=8):
+        """A few students and staff, spread over the schoolyard, some near where the player starts."""
+        spots = list(self.world.trash_spots)
+        random.shuffle(spots)
+        spawn = pygame.Vector2(self.world.spawn)
+        chosen = []
+        for near in (True, False):
+            for p in spots:
+                if len(chosen) >= (count // 2 if near else count):
+                    break
+                v = pygame.Vector2(p)
+                if v.distance_to(spawn) < 140 or (near and v.distance_to(spawn) > 950):
+                    continue
+                if any(v.distance_to(c) < (230 if near else 340) for c in chosen):
+                    continue
+                if self.world.blocked(pygame.Rect(int(v.x - 10), int(v.y - 4), 20, 14)):
+                    continue
+                chosen.append(v)
+        looks = list(range(8))
+        random.shuffle(looks)
+        return [Npc(looks[i % len(looks)], v) for i, v in enumerate(chosen)]
 
     def update_camera(self):
         """Keep the player in the middle of the window (but never show outside the map)."""
@@ -346,7 +373,8 @@ class Game(Screens):
 
     @property
     def place(self):
-        return self.world.room_name(self.player.pos.x, self.player.pos.y)
+        name = self.world.room_name(self.player.pos.x, self.player.pos.y, self.player.floor)
+        return f"{name} - 1st floor" if self.player.floor == 1 and name != "First floor" else name
 
     # --- new day
     def new_day(self):
@@ -402,7 +430,7 @@ class Game(Screens):
     def nearest_messy(self):
         best, best_d = None, INTERACT_DIST
         for c in self.chairs:
-            if c.tidy:
+            if c.tidy or c.floor != self.player.floor:
                 continue
             d = c.pos.distance_to(self.player.pos)
             if d < best_d:
@@ -412,7 +440,7 @@ class Game(Screens):
     def nearest_trash(self):
         best, best_d = None, PICKUP_DIST
         for g in self.garbage:
-            if g.collected:
+            if g.collected or self.player.floor:
                 continue
             d = g.pos.distance_to(self.player.pos)
             if d < best_d:
@@ -422,7 +450,7 @@ class Game(Screens):
     def nearest_bin(self):
         """The bin the player is standing next to, or None."""
         best, best_d = None, BIN_DIST
-        for b in self.bins:
+        for b in (() if self.player.floor else self.bins):
             d = b.distance_to(self.player.pos)
             if d < best_d:
                 best, best_d = b, d
@@ -433,7 +461,7 @@ class Game(Screens):
 
     # --- lessons
     def near_teacher(self):
-        return self.player.pos.distance_to(self.teacher_pos) < TEACHER_DIST
+        return self.player.floor == 0 and self.player.pos.distance_to(self.teacher_pos) < TEACHER_DIST
 
     # --- lessons from the player's own CSV file
     def choose_csv(self):
@@ -603,10 +631,20 @@ class Game(Screens):
         if d.length() == 0:
             d = pygame.Vector2(self.controls.stick)           # on-screen joystick
         self.player.move(d, dt, self.world)
+        self.stair_t = max(0.0, self.stair_t - dt)
+        if self.stair_t <= 0:
+            feet = self.player.rect
+            for z in self.world.stairs:
+                if z["floor"] == self.player.floor and z["rect"].colliderect(feet):
+                    self.use_stairs(z)
+                    break
+        far = pygame.Vector2(-9999, -9999)
+        for n in self.npcs:                                       # people outside do not greet you through the floor
+            n.update(dt, self.world, self.player.pos if self.player.floor == 0 else far)
         self.update_camera()
         feet = self.player.rect.inflate(16, 16)              # roofs turn see-through while you stand under them
         for roof in self.world.roofs:
-            target = ROOF_FADE_ALPHA if roof["rect"].colliderect(feet) else 255
+            target = ROOF_FADE_ALPHA if any(q.colliderect(feet) for q in roof["rects"]) else 255
             roof["alpha"] += (target - roof["alpha"]) * min(1.0, 8 * dt)
         self.msg_t = max(0.0, self.msg_t - dt)
         self.save_flash = max(0.0, self.save_flash - dt)
@@ -658,6 +696,15 @@ class Game(Screens):
         self.autosave_t += dt
         if self.autosave_t >= AUTOSAVE_SEC:
             self.save_progress()
+
+    def use_stairs(self, z):
+        """Walk up or down a flight of stairs in the main building."""
+        self.player.floor = z["to_floor"]
+        self.player.pos = pygame.Vector2(z["to"])
+        self.player.dir = "down"
+        self.stair_t = 0.9
+        self.update_camera()
+        self.say(z["label"], 1.6)
 
     def finish_day(self, all_done):
         if all_done:
